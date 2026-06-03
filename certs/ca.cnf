@@ -19,7 +19,7 @@ default_crl_days	= 1000
 default_md		= sha256
 preserve		= no
 policy			= policy_match
-crlDistributionPoints	= URI:http://www.example.org/example_ca.crl
+# crlDistributionPoints	= URI:http://www.example.org/example_ca.crl
 
 [ policy_match ]
 countryName		= match
@@ -58,5 +58,5 @@ commonName		= "your-company Certificate Authority"
 subjectKeyIdentifier	= hash
 authorityKeyIdentifier	= keyid:always,issuer:always
 basicConstraints	= critical,CA:true
-crlDistributionPoints	= URI:http://www.example.org/example_ca.crl
+# crlDistributionPoints	= URI:http://www.example.org/example_ca.crl
 

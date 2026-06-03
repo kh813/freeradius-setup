@@ -1,0 +1,146 @@
+# -*- text -*-
+#
+#  $Id: 7485f36d9c324acd24bb9f5fe656e19bcd05edf2 $
+
+#  This file contains a collection of cache module configurations
+#  which have been designed to be used to cache accepts, rejects, and
+#  LDAP User DNs.  The main use of these modules is Google Secure
+#  LDAP.
+#
+#  In scenarios where there is repeated authentication requests for the same
+#  user within a short time frame (e.g. 802.1x wifi), these modules can help to
+#  compensate for slow responses from poor LDAP servers (i.e. Google).
+#
+#  See also mods-available/ldap_google, and sites-available/google-ldap-auth.
+#
+#  The configurations in this file can be used for non-Google LDAP
+#  servers, too.
+#
+
+
+#
+#  This instance of the cache module caches successful
+#  authentications.
+#
+#  The TTL controls how often the authentication will be cached.  
+#
+#  In addition, if group membership is used as part of the policy, the
+#  &control:LDAP-Group attribute should be added to the "update: section here.
+#
+#  If a user's authentication is found in the cache, then any data
+#  which is normally retrieved from LDAP for local policies must also
+#  be stored in the cache via the "update" section.
+#
+
+# カスタマイズ方針（デフォルトからの変更点）:
+#   - TTL を短縮: アカウント停止の即時反映と誤パスワードによるロックアウト防止
+#   - キーのハッシュを MD5 から SHA1 に変更: 平文パスワードをキャッシュキーに残さない
+#   - accept/reject キーにパスワードハッシュを含めることで、正しいパスワードでの
+#     再試行が reject キャッシュにヒットしない（誤パスワードによるロックアウトを防ぐ）
+#   - persist_dir は設定しない（RAM のみ保持、ディスクに書き出さない）
+#
+
+#
+#  認証成功キャッシュ
+#
+#  書き込み: LDAP bind 成功後の post-auth で記録される。
+#  参照: authorize で Cache-Status-Only = yes により存在確認のみ行い、
+#        ヒットした場合は LDAP bind をスキップして Accept を返す。
+#
+#  キー設計:
+#    User-Name + sha1(User-Password) → パスワードが変わればキャッシュミスになり
+#    自動的に LDAP を呼ぶ。アカウント停止の反映は最大 TTL 秒以内。
+#
+cache cache_auth_accept {
+	driver = "rlm_cache_rbtree"
+	key = "%{%{Stripped-User-Name}:-%{User-Name}}:%{sha1:%{User-Password}}"
+	ttl = 120        # 秒（2分）: アカウント停止の最大反映遅延
+	max_entries = 10000  # 0 = 上限なし（メモリ枯渇の恐れがあるため上限を設定）
+	update {
+		&control:User-Category = "success"
+	}
+}
+
+
+#
+#  This instance of the cache module caches failed authentications.
+#
+#  In many cases, rejected users will repeatedly try to authenticate.
+#  These repeated authentication attempts can cause significant load
+#  on the system.  By caching the reject, we can avoid hitting the database.
+#
+#  We index the cache by a hash of the client's MAC and the user name
+#  and password.  If a user corrects their user name or password, then
+#  that authentication attempt won't hit the cache, and their
+#  credentials will be immediately checked against the database.
+#
+#  The TTL controls how long a combination of device / user and
+#  password wil be rejected without looking at the database.  Once the
+#  cache entry expires, the server will delete the cache entry, and
+#  contact the database.
+#
+#
+#  認証失敗キャッシュ
+#
+#  書き込み: LDAP bind 失敗後の Post-Auth-Type REJECT で記録される。
+#  参照: authorize で Cache-Status-Only = yes により存在確認のみ行い、
+#        ヒットした場合は LDAP bind をスキップして Reject を返す。
+#
+#  キー設計:
+#    User-Name + sha1(User-Password) → パスワードが変わればキャッシュミスになり
+#    正しいパスワードで再試行しても reject キャッシュにヒットしない（ロックアウト防止）。
+#
+cache cache_auth_reject {
+	driver = "rlm_cache_rbtree"
+	key = "%{%{Stripped-User-Name}:-%{User-Name}}:%{sha1:%{User-Password}}"
+	ttl = 120        # 秒（2分）
+	max_entries = 10000  # 0 = 上限なし（メモリ枯渇の恐れがあるため上限を設定）
+	update {
+		&control:User-Category = "failure"
+	}
+}
+
+
+#
+#  An instance of the cache module which caches the LDAP user DN.
+#
+#  If LDAP authentication is being used for a simple auth / reject without
+#  any need to retrieve other attributes (e.g. group membership), each LDAP
+#  bind authentication is three steps
+#
+#    - bind as admin user
+#    - lookup user's DN
+#    - bind as user using retrieved DN
+#
+#  By caching the DN after the first LDAP querry, the first two steps
+#  are skipped on subsequent authentications.
+#
+#  If an alternative attribute name is being used for the user DN, you
+#  should change the update section here appropriately.  But that is
+#  likely rare.
+#
+#  In scenarios where DNs may change, consideration should be given as
+#  to whether use of this cache may create issues.  i.e. if the cache
+#  doesn't help, then don't use it.
+#
+#
+#  LDAP ユーザー DN キャッシュ
+#
+#  書き込み: LDAP bind 成功後、post-auth で DN をキャッシュする。
+#  参照: authorize で DN が取得済みであれば admin bind + DN 検索をスキップし、
+#        直接ユーザー bind へ進む。
+#
+#  キー設計:
+#    User-Name のみ（DN はパスワードに依存しない）。
+#    Stripped-User-Name があればそちらを優先。
+#
+cache cache_ldap_user_dn {
+	driver = "rlm_cache_rbtree"
+	key = "%{%{Stripped-User-Name}:-%{User-Name}}"
+	ttl = 3600       # 秒（1時間）: DN は変わりにくいため accept/reject より長め
+	max_entries = 10000  # 0 = 上限なし（メモリ枯渇の恐れがあるため上限を設定）
+	update {
+		&control:LDAP-UserDN = &control:LDAP-UserDN
+	}
+}
+

@@ -437,7 +437,9 @@ eap {
 		#  TLS cipher suites.  The format is listed
 		#  in "man 1 ciphers".
 		#
-		cipher_list = "DEFAULT"
+		# cipher_list = "DEFAULT"
+		# DEFAULT は脆弱な暗号スイートを含むため強化
+		cipher_list = "HIGH:!aNULL:!eNULL:!EXPORT:!DES:!3DES:!RC4:!MD5"
 
 		#  Set this option to specify the allowed
 		#  TLS signature algorithms for OpenSSL 1.1.1 and above.
@@ -614,7 +616,9 @@ eap {
 			#  If "enable = no" below, you CANNOT enable resumption for just one
 			#  user by setting the above attribute to "yes".
 			#
-			enable = no
+			# enable = no
+			# C-4: EAP TLS セッションキャッシュを有効化（ローミング時の再認証速度向上）
+			enable = yes
 
 			#  Lifetime of the cached entries, in hours. The sessions will be
 			#  deleted/invalidated after this time.
@@ -630,6 +634,7 @@ eap {
 			#  below).
 			#
 		#	name = "EAP module"
+			name = "eap-ttls-google"
 
 			#  Simple directory-based storage of sessions.
 			#  Two files per session will be written, the SSL
@@ -649,7 +654,7 @@ eap {
 			#
 			#  This feature REQUIRES "name" option be set above.
 			#
-		#	persist_dir = "${logdir}/tlscache"
+			persist_dir = "${logdir}/tlscache"
 
 			#
 			#  It is possible to partially

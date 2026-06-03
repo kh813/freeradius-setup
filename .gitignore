@@ -1,0 +1,7 @@
+# Google Secure LDAP certificate package (contains credentials — never commit)
+Google_*.zip
+Google_*.crt
+Google_*.key
+
+# macOS
+.DS_Store
