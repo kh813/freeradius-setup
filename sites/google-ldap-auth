@@ -181,6 +181,18 @@ session {
 #
 post-auth {
 	#
+	#  Return the inner (real) User-Name to the NAS in the outer
+	#  Access-Accept (RFC 2865 5.1).  The outer identity is often
+	#  "anonymous", so without this the NAS / AP controller shows
+	#  "anonymous" as the client's username and uses it in accounting.
+	#  The outer post-auth (sites/default) copies
+	#  session-state into the reply.
+	#
+	update outer.session-state {
+		&User-Name := &request:User-Name
+	}
+
+	#
 	#  Cache the user's DN.  See the authorize section for
 	#  how and why this would be used
 	#

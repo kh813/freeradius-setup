@@ -914,6 +914,11 @@ eap {
 		#
 		#  allowed values: {no, yes}
 		#
+		#  Keep "no". The inner (real) User-Name is returned in the
+		#  Access-Accept via "update outer.session-state" in the
+		#  post-auth section of sites/google-ldap-auth instead, so that
+		#  the NAS / AP shows the real username even when the outer
+		#  identity is "anonymous".
 		use_tunneled_reply = no
 
 		#  The inner tunneled request can be sent

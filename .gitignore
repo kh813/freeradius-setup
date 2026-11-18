@@ -5,3 +5,7 @@ Google_*.key
 
 # macOS
 .DS_Store
+
+# etc. 
+tmp/ 
+

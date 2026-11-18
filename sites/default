@@ -485,7 +485,7 @@ authorize {
 	#  get a chance to set Auth-Type for themselves.
 	#
 	#pap
-    # Tweaks for Google Secure LDAP
+	# Tweaks for Google Secure LDAP
 	pap
 	if (User-Password) {
 	    update control {
